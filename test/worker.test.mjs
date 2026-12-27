@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../worker.mjs';
+const token='test-only-secret-with-at-least-32-chars';
+let calls=[];
+const env={BOT_API_TOKEN:token,AI:{run:async(model,inputs)=>{calls.push({model,inputs});return model.includes('flux')?{image:'AA==' }:{choices:[{message:{content:'Resposta teste'}}]};}}};
+const request=(data,auth=token)=>new Request('https://example.com/v1/assistant',{method:'POST',headers:{authorization:'Bearer '+auth,'content-type':'application/json'},body:JSON.stringify(data)});
+test('rejects unauthenticated calls before AI',async()=>{calls=[];const r=await worker.fetch(request({prompt:'oi'},'wrong'),env);assert.equal(r.status,401);assert.equal(calls.length,0);});
+test('locked if deployment token is missing',async()=>{const r=await worker.fetch(request({prompt:'oi'}),{AI:env.AI});assert.equal(r.status,401);});
+test('chat source filter and output',async()=>{const r=await worker.fetch(request({mode:'chat',prompt:'oi',sources:[{url:'javascript:alert(1)'},{title:'Example',url:'https://example.com'}]}),env);const b=await r.json();assert.equal(b.text,'Resposta teste');assert.equal(b.sources.length,1);});
+test('image and vision',async()=>{const r=await worker.fetch(request({mode:'image',prompt:'gato'}),env);assert.equal((await r.json()).type,'image');const v=await worker.fetch(request({mode:'vision',prompt:'descreva',image:'data:image/png;base64,AA=='}),env);assert.equal(v.status,200);});
+test('provider errors are handled safely',async()=>{const r=await worker.fetch(request({prompt:'oi'}),{...env,AI:{run(){throw new Error('provider secret');}}});assert.equal(r.status,503);assert.equal((await r.json()).error,'ai_unavailable');});

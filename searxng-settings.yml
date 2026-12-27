@@ -1,0 +1,11 @@
+use_default_settings: true
+general:
+  debug: false
+  instance_name: "WhatsApp IA Search (private)"
+search:
+  safe_search: 2
+  formats:
+    - json
+server:
+  limiter: false
+  image_proxy: false
