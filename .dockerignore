@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+.dev.vars
+node_modules
+.wwebjs_auth
+.wwebjs_cache
+session
+searxng-data
+*.log

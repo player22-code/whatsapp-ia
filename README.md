@@ -8,7 +8,7 @@ Worker criado na conta Cloudflare vinculada: `whatsapp-ia`.
 Endpoint: https://whatsapp-ia.player22-code.workers.dev/health
 API: `POST /v1/assistant` — bloqueada por padrão, até configurar o segredo privado BOT_API_TOKEN.
 
-O conector de WhatsApp ainda precisa de uma VM Linux, de um número e de escanear o QR Code. Não está conectado a um WhatsApp real. O projeto não provisiona infraestrutura paga e não assume que haja um plano pago.
+O conector de WhatsApp ainda precisa de hospedagem contínua, de um número e de escanear o QR Code. Não está conectado a um WhatsApp real. O projeto não provisiona infraestrutura paga e não assume que haja um plano pago.
 
 ## O que tem no projeto
 
@@ -20,9 +20,23 @@ O conector de WhatsApp ainda precisa de uma VM Linux, de um número e de escanea
 - Limites básicos de concorrência, frequência e 20 solicitações de IA por dia por padrão. A contagem reinicia ao reiniciar o processo; não substitui a cota real do provedor.
 - Grupos desativados por padrão; habilitáveis com ALLOW_GROUPS=true. Sem disparos proativos. Não armazene segredos nem dados pessoais nas mensagens.
 
-## Como colocar na nuvem sem pagar mensalidade
+## Hospedagem alternativa: Northflank (Sandbox Free)
 
-1. Abra https://www.oracle.com/cloud/free/ e crie sua conta pessoal. A Oracle pode exigir verificação e disponibilidade de capacidade; instâncias ociosas gratuitas podem ser recuperadas. **Não atualize para plano pago.** Crie uma VM Linux Always Free com espaço e RAM suficientes para Chromium, Node e SearXNG; uma VM com 4 GB de RAM ou mais é preferível. Não há garantia de disponibilidade 24h nem de capacidade gratuita.
+A Oracle deixou de disponibilizar novos testes gratuitos para contas de pessoas físicas no Brasil. A alternativa é testar o plano Developer Sandbox da Northflank, que possui serviços ativos sem suspensão por inatividade dentro de sua cota. Não escolha GPU, upgrade ou outro recurso pago.
+
+1. Vincule seu GitHub e crie um projeto chamado `whatsapp-ia` usando os recursos Sandbox Free.
+2. Crie um serviço **Combined** chamado `bot`, repositório `player22-code/whatsapp-ia`, branch `main`, build com Dockerfile, caminho `/Dockerfile`, contexto `/` e apenas uma instância. Não publique portas. Use somente um perfil de CPU/RAM que esteja dentro da franquia gratuita. Chromium pode exigir pelo menos 1 GB de memória; se o menor perfil não funcionar, não contrate um plano pago sem aprovação.
+3. Em **Runtime variables**, defina `BOT_API_TOKEN` com um segredo aleatório de pelo menos 32 caracteres. Configure o mesmo valor em **Settings > Variables and Secrets** do Worker Cloudflare como secret. Nunca cole essa chave no GitHub, em mensagens ou em prints.
+4. Se o plano gratuito permitir persistência, monte um volume em `/app/session` no serviço bot. Sem volume, um reinício/redeploy pode apagar o vínculo e exigir novo QR. Não crie um volume que gere cobrança.
+5. Em **Observe > Logs**, veja o QR privado de vinculação e escaneie-o no WhatsApp; não compartilhe o QR nem os logs. Use outro número para testar inicialmente. O celular principal deve ser usado pelo menos a cada 14 dias.
+6. Para habilitar pesquisa real, dentro da mesma franquia gratuita crie o segundo serviço **Combined** chamado `searxng` no mesmo projeto, repositório e branch, com Dockerfile `/Dockerfile.search` e contexto `/`. Defina o secret de runtime `SEARXNG_SECRET` (aleatório, diferente do token da IA). Configure porta 8080 como **Private**, sem endereço público. No serviço bot, adicione `SEARCH_URL=http://searxng:8080` e redeploy.
+7. Confirme no painel que ambos os serviços e qualquer disco permanecem no Sandbox Free, sem cobrança; se os recursos disponíveis forem insuficientes, pare e adapte a implantação.
+
+A versão Northflank ainda precisa ser construída e testada no painel real. Não há garantia de SLA ou de persistência da sessão em um plano gratuito. A integração WhatsApp.js não é oficial e há risco de restrição da conta.
+
+## Opção original: VM Linux com Docker Compose (se já houver uma disponível)
+
+1. Use uma VM Linux gratuita já disponível ou outra hospedagem autorizada. A Oracle não oferece novos testes gratuitos para pessoas físicas no Brasil. A Oracle pode exigir verificação e disponibilidade de capacidade; instâncias ociosas gratuitas podem ser recuperadas. **Não atualize para plano pago.** Crie uma VM Linux Always Free com espaço e RAM suficientes para Chromium, Node e SearXNG; uma VM com 4 GB de RAM ou mais é preferível. Não há garantia de disponibilidade 24h nem de capacidade gratuita.
 2. Instale Docker Engine e Docker Compose plugin na VM (siga a documentação oficial do seu sistema). Não exponha a porta do SearXNG nem o QR publicamente. Copie/extraia este projeto na VM.
 3. No painel da Cloudflare, confirme o plano Workers Free e que o Workers AI gratuito está disponível. Não habilite Workers Paid, serviços pagos de pesquisa ou API Gateway pago. Se a conta estiver em plano pago, não ative o bot até garantir que chamadas não gerarão cobranças. A cota de Workers AI é compartilhada.
 4. Gere dois segredos diferentes na VM: `openssl rand -hex 32` (duas vezes). Use um deles como BOT_API_TOKEN no Worker Cloudflare (Settings > Variables and Secrets > Add Secret), e o mesmo token no arquivo privado .env da VM. O outro será SEARXNG_SECRET.
